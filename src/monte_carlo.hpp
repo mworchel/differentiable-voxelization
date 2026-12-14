@@ -36,6 +36,7 @@ struct MonteCarloParameters
 {
     uint32_t      num_samples;
     SamplingFlags sampling_flags = DefaultSamplingFlags;
+    uint64_t      seed;
 };
 
 template<typename Float, unsigned int N>
@@ -87,7 +88,7 @@ void voxelize_mc_2d(Float const* vertices, uint32_t const num_vertices,
                                        grid, filter.radius, &mask);
     }
 
-    std::default_random_engine            engine(std::random_device{}());
+    std::mt19937_64                       engine(mc_params.seed);
     std::uniform_real_distribution<Float> distribution;
 
     Float const voxel_volume = volume(voxel_size);
@@ -209,7 +210,7 @@ void d_voxelize_mc_2d(Float const* vertices, uint32_t const num_vertices,
                       MonteCarloParameters const& mc_params,
                       Filter<Float> const         filter)
 {
-    std::default_random_engine            engine(std::random_device{}());
+    std::mt19937_64                       engine(mc_params.seed);
     std::uniform_real_distribution<Float> distribution;
 
     Extent<2> const      grid{width, height};
@@ -227,6 +228,7 @@ void d_voxelize_mc_2d(Float const* vertices, uint32_t const num_vertices,
         Vector2<Float> const v0v1 = v1 - v0;
 
         // 90 degree rotation to the right
+        // FIXME: Guard against zero-area primitives producing NaNs
         Vector2<Float> const normal = normalize(Vector2<Float>{v0v1[1], -v0v1[0]});
 
         Float const area = norm(v0v1);
@@ -327,7 +329,7 @@ void voxelize_mc_3d(Float const* vertices, uint32_t num_vertices,
                                        grid, filter.radius, &mask);
     }
 
-    std::default_random_engine            engine(std::random_device{}());
+    std::mt19937_64                       engine(mc_params.seed);
     std::uniform_real_distribution<Float> distribution;
 
     Float const voxel_volume = volume(voxel_size);
@@ -422,10 +424,10 @@ void d_voxelize_mc_3d(Float const* vertices, uint32_t const num_vertices,
                       Float* occupancy, uint32_t const depth, uint32_t const height, uint32_t const width,
                       dIn<Float, Mode>*   d_vertices,
                       dOut<Float, Mode>*  d_occupancy,
-                      uint32_t const      num_samples_per_simplex,
+                      MonteCarloParameters const& mc_params,
                       Filter<Float> const filter)
 {
-    std::default_random_engine            engine(std::random_device{}());
+    std::mt19937_64                       engine(mc_params.seed);
     std::uniform_real_distribution<Float> distribution;
 
     Extent<3> const      grid{width, height, depth};
@@ -446,12 +448,14 @@ void d_voxelize_mc_3d(Float const* vertices, uint32_t const num_vertices,
         Vector3<Float> const v0v2 = v2 - v0;
 
         Vector3<Float> const cross_e1e2 = cross(v0v1, v0v2);
+        // FIXME: Guard against zero-area primitives producing NaNs
         Vector3<Float> const normal     = normalize(cross_e1e2);
         Float const          area       = Float(0.5) * norm(cross_e1e2);
 
         // Monte Carlo integration over the edge
         // TODO: Stratified sampling?
         // TODO: Quadrature?
+        uint32_t const num_samples_per_simplex = mc_params.num_samples;
         for (uint32_t sample_index = 0; sample_index < num_samples_per_simplex; ++sample_index)
         {
             Float u = distribution(engine);

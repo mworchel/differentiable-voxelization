@@ -12,6 +12,10 @@ TEST_DATA_DIR = Path(__file__).parent / "data"
 TEST_DIMENSIONS = [2, 3]
 TEST_PRECISIONS = [32, 64]
 TEST_RESOLUTIONS = [4, 16, 32]
+TEST_SAMPLING_FLAGS = [dvx_ext.SamplingFlags.Empty, 
+                       dvx_ext.SamplingFlags.Stratified, 
+                       dvx_ext.SamplingFlags.Adaptive,
+                       pytest.param(dvx_ext.DefaultSamplingFlags, id="Default")]
 
 def load_test_shape(dim: int):
     if dim == 3:
@@ -57,6 +61,66 @@ def test_primal_monte_carlo(dim: int, precision: int, resolution: int, num_sampl
     voxelize_extra_args["filter_radius"] = 0.5 * (2 / resolution) # half a voxel size
     _test_primal(functools.partial(voxelize_func, **voxelize_extra_args), dim, precision, resolution)
 
+@pytest.mark.parametrize("precision", TEST_PRECISIONS)
+@pytest.mark.parametrize("dim", TEST_DIMENSIONS)
+@pytest.mark.parametrize("sampling_flags", TEST_SAMPLING_FLAGS)
+def test_monte_carlo_seed_usage(dim: int, precision: int, sampling_flags: int):
+    # Test whether the Monte Carlo voxelization is reproducible with the same seed and produces different results with different seeds
+
+    # FIXME: The 2D test shape contains zero-length elements, which is a known problem producing NaN outputs
+    equal_nan = True if dim == 2 else False
+
+    rng = np.random.default_rng(seed=0)
+
+    dtype = getattr(np, f"float{precision}")
+
+    v, f, _ = load_test_shape(dim=dim)
+    v = v.astype(dtype)
+
+    resolution = 16
+    num_samples = 4
+    filter_radius = 0.5 * (2 / resolution) # half a voxel size
+
+    voxelize_func = getattr(dvx_ext, f"voxelize_mc_f{precision}")
+
+    outputs = []
+    for seed in [42, 42, 43, None, None]:
+        output = np.zeros([resolution]*dim, dtype=dtype)
+        voxelize_func(v, f, output, num_samples_per_voxel=num_samples, filter_radius=filter_radius, sampling_flags=sampling_flags, seed=seed)
+        outputs.append(output)
+
+    assert np.array_equal(outputs[0], outputs[1]), "Voxelization is not reproducible with the same seed."
+    assert not np.array_equal(outputs[0], outputs[2]), "Voxelization is reproducible with different seeds."
+    assert not np.array_equal(outputs[3], outputs[4]), "Voxelization is reproducible with random seeds (seed = None)."
+
+    voxelize_forward_func = getattr(dvx_ext, f"voxelize_forward_mc_f{precision}")
+
+    d_v = rng.standard_normal(v.shape).astype(dtype)
+
+    d_outputs = []
+    for seed in [42, 42, 43, None, None]:
+        d_output = np.zeros([resolution]*dim, dtype=dtype)
+        voxelize_forward_func(v, f, outputs[0], d_vertices=d_v, d_occupancy=d_output, num_samples_per_simplex=num_samples, filter_radius=filter_radius, sampling_flags=sampling_flags, seed=seed)
+        d_outputs.append(d_output)
+
+    assert np.array_equal(d_outputs[0], d_outputs[1], equal_nan=equal_nan), "Forward differentiation is not reproducible with the same seed."
+    assert not np.array_equal(d_outputs[0], d_outputs[2], equal_nan=equal_nan), "Forward differentiation is reproducible with different seeds."
+    assert not np.array_equal(d_outputs[3], d_outputs[4], equal_nan=equal_nan), "Forward differentiation is reproducible with random seeds (seed = None)."
+
+    voxelize_backward_func = getattr(dvx_ext, f"voxelize_backward_mc_f{precision}")
+    
+    d_output = rng.standard_normal([resolution]*dim).astype(dtype)
+
+    d_vs = []
+    for seed in [42, 42, 43, None, None]:
+        d_v = np.zeros_like(v)
+        voxelize_backward_func(v, f, outputs[0], d_vertices=d_v, d_occupancy=d_output, num_samples_per_simplex=num_samples, filter_radius=filter_radius, sampling_flags=sampling_flags, seed=seed)
+        d_vs.append(d_v)
+
+    assert np.array_equal(d_vs[0], d_vs[1], equal_nan=equal_nan), "Backward differentiation is not reproducible with the same seed."
+    assert not np.array_equal(d_vs[0], d_vs[2], equal_nan=equal_nan), "Backward differentiation is reproducible with different seeds."
+    assert not np.array_equal(d_vs[3], d_vs[4], equal_nan=equal_nan), "Backward differentiation is reproducible with random seeds (seed = None)."
+
 # Minimal tests for framework frontends (primal + gradient)
 @pytest.mark.parametrize("device", ["cpu", "cuda"])
 @pytest.mark.parametrize("framework", ["torch"])
@@ -83,6 +147,44 @@ def test_framework_minimal(framework: str, device: str):
         assert voxels.device.type == device
         voxels.sum().backward()
         assert v.grad is not None
+
+@pytest.mark.parametrize("device", ["cpu", "cuda"])
+@pytest.mark.parametrize("framework", ["torch"])
+def test_frontend_seed_usage(framework: str, device: str):
+    pytest.importorskip(framework)
+
+    n = 32
+    seeds = [42, 42, 43, None, None]
+
+    if framework == "torch":
+        import torch
+        import dvx.torch as dvx
+        v, f, _ = load_test_shape(dim=3)
+        v = torch.from_numpy(v).to(device=device)
+        f = torch.from_numpy(f).to(device=device)
+        vs = [v.clone().detach().requires_grad_(True) for _ in seeds]
+    elif framework == "drjit":
+        pass
+    else:
+        raise ValueError(f"Unknown framework '{framework}'.")
+
+    outputs = []
+    for i, seed in enumerate(seeds):
+        output = dvx.voxelize(n, vs[i], f, method="mc", seed=seed)
+        outputs.append(output)
+
+    if framework == "torch":
+        for output in outputs:
+            output.sum().backward()
+        outputs = [output.detach().cpu().numpy() for output in outputs]
+        v_grads = [v.grad.detach().cpu().numpy() for v in vs]
+
+    assert np.array_equal(outputs[0], outputs[1]), "Voxelization is not reproducible with the same seed."
+    assert np.array_equal(v_grads[0], v_grads[1]), "Gradients are not reproducible with the same seed."
+    assert not np.array_equal(outputs[1], outputs[2]), "Voxelization is reproducible with different seeds."
+    assert not np.array_equal(v_grads[1], v_grads[2]), "Gradients are reproducible with different seeds."
+    assert not np.array_equal(outputs[3], outputs[4]), "Voxelization is reproducible with random seeds (seed = None)."
+    assert not np.array_equal(v_grads[3], v_grads[4]), "Gradients are reproducible with random seeds (seed = None)."
 
 @pytest.mark.parametrize("dim", TEST_DIMENSIONS)
 @pytest.mark.parametrize("method", ["cf", "mc"])

@@ -98,9 +98,14 @@ def voxelize(n: int, vertices: torch.Tensor, indices: torch.Tensor, method: str 
     backward_params = {}
     if method == 'mc':
         primal_params['num_samples_per_voxel'] = kwargs.get('num_samples_per_voxel', 16)
+        primal_params['seed']                  = kwargs.get('seed', None)
         primal_params['filter_radius']         = filter_radius
         backward_params['num_samples_per_simplex'] = kwargs.get('num_samples_per_simplex', 64)
+        backward_params['seed']                    = kwargs.get('seed_grad', None)
         backward_params['filter_radius']           = filter_radius
+        # Specifying a primal seed always seeds the backward pass
+        if primal_params['seed'] is not None and backward_params['seed'] is None:
+            backward_params['seed'] = dvx.common._splitmix64(primal_params['seed'])
 
     device = vertices.device
     if device.type != "cpu":
