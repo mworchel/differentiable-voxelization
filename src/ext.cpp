@@ -261,6 +261,10 @@ NB_MODULE(dvx_ext, m)
 #endif
           });
 
+#if !NDEBUG
+    nb::print("Warning: Module `dvx_ext` is built in debug mode. Performance may be degraded.\n");
+#endif
+
     nb::enum_<dvx::SamplingFlagBits>(m, "SamplingFlags", nb::is_arithmetic())
         .value("Empty", dvx::SamplingFlagBits::None)
         .value("Adaptive", dvx::SamplingFlagBits::Adaptive)
