@@ -35,10 +35,9 @@ void check_on_device(int device_type, int device_id, Array&& a, Arrays&&... arra
         check_on_device(device_type, device_id, std::forward<Arrays>(arrays)...);
 }
 
-template<typename Float>
-void validate_common_voxelize_arguments(nb::ndarray<Float, nb::c_contig> const&    vertices,
-                                        nb::ndarray<uint32_t, nb::c_contig> const& simplices,
-                                        nb::ndarray<Float, nb::c_contig> const&    occupancy)
+void validate_common_voxelize_arguments(auto const& vertices,
+                                        auto const& simplices,
+                                        auto const& occupancy)
 {
     unsigned int dim = static_cast<unsigned int>(occupancy.ndim());
 
@@ -63,12 +62,11 @@ void validate_common_voxelize_arguments(nb::ndarray<Float, nb::c_contig> const& 
     check_on_device(vertices.device_type(), vertices.device_id(), vertices, simplices, occupancy);
 }
 
-template<typename Float>
-void validate_common_differential_voxelize_arguments(nb::ndarray<Float, nb::c_contig> const&    vertices,
-                                                     nb::ndarray<uint32_t, nb::c_contig> const& simplices,
-                                                     nb::ndarray<Float, nb::c_contig> const&    occupancy,
-                                                     nb::ndarray<Float, nb::c_contig> const&    d_vertices,
-                                                     nb::ndarray<Float, nb::c_contig> const&    d_occupancy)
+void validate_common_differential_voxelize_arguments(auto const& vertices,
+                                                     auto const& simplices,
+                                                     auto const& occupancy,
+                                                     auto const& d_vertices,
+                                                     auto const& d_occupancy)
 {
     validate_common_voxelize_arguments(vertices, simplices, occupancy);
 
@@ -86,13 +84,13 @@ void validate_common_differential_voxelize_arguments(nb::ndarray<Float, nb::c_co
 }
 
 template<typename Float>
-void voxelize_mc(nb::ndarray<Float, nb::c_contig> const&    vertices,
-                 nb::ndarray<uint32_t, nb::c_contig> const& simplices,
-                 nb::ndarray<Float, nb::c_contig>&          occupancy,
-                 uint32_t                                   num_samples_per_voxel,
-                 dvx::SamplingFlags                         sampling_flags,
-                 std::optional<uint64_t>                    seed,
-                 Float                                      filter_radius)
+void voxelize_mc(nb::ndarray<Float const, nb::c_contig> const&    vertices,
+                 nb::ndarray<uint32_t const, nb::c_contig> const& simplices,
+                 nb::ndarray<Float, nb::c_contig> const&          occupancy,
+                 uint32_t                                         num_samples_per_voxel,
+                 dvx::SamplingFlags                               sampling_flags,
+                 std::optional<uint64_t>                          seed,
+                 Float                                            filter_radius)
 {
     validate_common_voxelize_arguments(vertices, simplices, occupancy);
 
@@ -118,15 +116,15 @@ void voxelize_mc(nb::ndarray<Float, nb::c_contig> const&    vertices,
 }
 
 template<typename Float>
-void voxelize_forward_mc(nb::ndarray<Float, nb::c_contig> const&    vertices,
-                         nb::ndarray<uint32_t, nb::c_contig> const& simplices,
-                         nb::ndarray<Float, nb::c_contig>&          occupancy /*unused*/,
-                         nb::ndarray<Float, nb::c_contig> const&    d_vertices,
-                         nb::ndarray<Float, nb::c_contig>&          d_occupancy,
-                         uint32_t                                   num_samples_per_simplex,
-                         dvx::SamplingFlags                         sampling_flags,
-                         std::optional<uint64_t>                    seed,
-                         Float                                      filter_radius)
+void voxelize_forward_mc(nb::ndarray<Float const, nb::c_contig> const&    vertices,
+                         nb::ndarray<uint32_t const, nb::c_contig> const& simplices,
+                         nb::ndarray<Float const, nb::c_contig> const&    occupancy /*unused*/,
+                         nb::ndarray<Float const, nb::c_contig> const&    d_vertices,
+                         nb::ndarray<Float, nb::c_contig> const&          d_occupancy,
+                         uint32_t                                         num_samples_per_simplex,
+                         dvx::SamplingFlags                               sampling_flags,
+                         std::optional<uint64_t>                          seed,
+                         Float                                            filter_radius)
 {
     validate_common_differential_voxelize_arguments(vertices, simplices, occupancy, d_vertices, d_occupancy);
 
@@ -154,15 +152,15 @@ void voxelize_forward_mc(nb::ndarray<Float, nb::c_contig> const&    vertices,
 }
 
 template<typename Float>
-void voxelize_backward_mc(nb::ndarray<Float, nb::c_contig> const&    vertices,
-                          nb::ndarray<uint32_t, nb::c_contig> const& simplices,
-                          nb::ndarray<Float, nb::c_contig>&          occupancy /*unused*/,
-                          nb::ndarray<Float, nb::c_contig>&          d_vertices,
-                          nb::ndarray<Float, nb::c_contig> const&    d_occupancy,
-                          uint32_t                                   num_samples_per_simplex,
-                          dvx::SamplingFlags                         sampling_flags,
-                          std::optional<uint64_t>                    seed,
-                          Float                                      filter_radius)
+void voxelize_backward_mc(nb::ndarray<Float const, nb::c_contig> const&    vertices,
+                          nb::ndarray<uint32_t const, nb::c_contig> const& simplices,
+                          nb::ndarray<Float const, nb::c_contig> const&    occupancy /*unused*/,
+                          nb::ndarray<Float, nb::c_contig> const&          d_vertices,
+                          nb::ndarray<Float const, nb::c_contig> const&    d_occupancy,
+                          uint32_t                                         num_samples_per_simplex,
+                          dvx::SamplingFlags                               sampling_flags,
+                          std::optional<uint64_t>                          seed,
+                          Float                                            filter_radius)
 {
     validate_common_differential_voxelize_arguments(vertices, simplices, occupancy, d_vertices, d_occupancy);
 
@@ -190,9 +188,9 @@ void voxelize_backward_mc(nb::ndarray<Float, nb::c_contig> const&    vertices,
 }
 
 template<typename Float>
-void voxelize_cf(nb::ndarray<Float, nb::c_contig> const&    vertices,
-                 nb::ndarray<uint32_t, nb::c_contig> const& simplices,
-                 nb::ndarray<Float, nb::c_contig>&          occupancy)
+void voxelize_cf(nb::ndarray<Float const, nb::c_contig> const&    vertices,
+                 nb::ndarray<uint32_t const, nb::c_contig> const& simplices,
+                 nb::ndarray<Float, nb::c_contig> const&          occupancy)
 {
     validate_common_voxelize_arguments(vertices, simplices, occupancy);
 
@@ -207,11 +205,11 @@ void voxelize_cf(nb::ndarray<Float, nb::c_contig> const&    vertices,
 }
 
 template<typename Float>
-void voxelize_forward_cf(nb::ndarray<Float, nb::c_contig> const&    vertices,
-                         nb::ndarray<uint32_t, nb::c_contig> const& simplices,
-                         nb::ndarray<Float, nb::c_contig>&          occupancy /*unused*/,
-                         nb::ndarray<Float, nb::c_contig> const&    d_vertices,
-                         nb::ndarray<Float, nb::c_contig>&          d_occupancy)
+void voxelize_forward_cf(nb::ndarray<Float const, nb::c_contig> const&    vertices,
+                         nb::ndarray<uint32_t const, nb::c_contig> const& simplices,
+                         nb::ndarray<Float const, nb::c_contig> const&    occupancy /*unused*/,
+                         nb::ndarray<Float const, nb::c_contig> const&    d_vertices,
+                         nb::ndarray<Float, nb::c_contig> const&          d_occupancy)
 {
     validate_common_differential_voxelize_arguments(vertices, simplices, occupancy, d_vertices, d_occupancy);
 
@@ -228,11 +226,11 @@ void voxelize_forward_cf(nb::ndarray<Float, nb::c_contig> const&    vertices,
 }
 
 template<typename Float>
-void voxelize_backward_cf(nb::ndarray<Float, nb::c_contig> const&    vertices,
-                          nb::ndarray<uint32_t, nb::c_contig> const& simplices,
-                          nb::ndarray<Float, nb::c_contig>&          occupancy /*unused*/,
-                          nb::ndarray<Float, nb::c_contig>&          d_vertices,
-                          nb::ndarray<Float, nb::c_contig> const&    d_occupancy)
+void voxelize_backward_cf(nb::ndarray<Float const, nb::c_contig> const&    vertices,
+                          nb::ndarray<uint32_t const, nb::c_contig> const& simplices,
+                          nb::ndarray<Float const, nb::c_contig> const&    occupancy /*unused*/,
+                          nb::ndarray<Float, nb::c_contig> const&          d_vertices,
+                          nb::ndarray<Float const, nb::c_contig> const&    d_occupancy)
 {
     validate_common_differential_voxelize_arguments(vertices, simplices, occupancy, d_vertices, d_occupancy);
 

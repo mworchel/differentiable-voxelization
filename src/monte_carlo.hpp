@@ -204,12 +204,14 @@ void voxelize_mc_2d(Float const* vertices, uint32_t const num_vertices,
 template<typename Float, DifferentiationMode Mode>
 void d_voxelize_mc_2d(Float const* vertices, uint32_t const num_vertices,
                       uint32_t const* edges, uint32_t const num_edges,
-                      Float* occupancy, uint32_t const height, uint32_t const width,
+                      Float const* occupancy, uint32_t const height, uint32_t const width,
                       dIn<Float, Mode>*           d_vertices,
                       dOut<Float, Mode>*          d_occupancy,
                       MonteCarloParameters const& mc_params,
                       Filter<Float> const         filter)
 {
+    static_assert(Mode != DifferentiationMode::None, "Differentiation mode must be Forward or Backward.");
+
     std::mt19937_64                       engine(mc_params.seed);
     std::uniform_real_distribution<Float> distribution;
 
@@ -306,7 +308,7 @@ void voxelize_mc_3d(Float const* vertices, uint32_t num_vertices,
                     uint32_t const* faces, uint32_t num_faces,
                     Float* occupancy, uint32_t const depth, uint32_t const height, uint32_t const width,
                     MonteCarloParameters const& mc_params,
-                    Filter<Float> const& filter)
+                    Filter<Float> const&        filter)
 {
     // TODO: Inject into this function
     Allocator& allocator = DefaultAllocator::instance();
@@ -421,12 +423,14 @@ void voxelize_mc_3d(Float const* vertices, uint32_t num_vertices,
 template<typename Float, DifferentiationMode Mode>
 void d_voxelize_mc_3d(Float const* vertices, uint32_t const num_vertices,
                       uint32_t const* faces, uint32_t const num_faces,
-                      Float* occupancy, uint32_t const depth, uint32_t const height, uint32_t const width,
-                      dIn<Float, Mode>*   d_vertices,
-                      dOut<Float, Mode>*  d_occupancy,
+                      Float const* occupancy, uint32_t const depth, uint32_t const height, uint32_t const width,
+                      dIn<Float, Mode>*           d_vertices,
+                      dOut<Float, Mode>*          d_occupancy,
                       MonteCarloParameters const& mc_params,
-                      Filter<Float> const filter)
+                      Filter<Float> const         filter)
 {
+    static_assert(Mode != DifferentiationMode::None, "Differentiation mode must be Forward or Backward.");
+
     std::mt19937_64                       engine(mc_params.seed);
     std::uniform_real_distribution<Float> distribution;
 

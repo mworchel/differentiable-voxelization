@@ -83,13 +83,15 @@ void split_segment_bary(Float t_lo, Float t_hi,
 }
 
 // 2D Explicit Voxelization (edges/segments)
-template<typename Float, bool primal, DifferentiationMode Mode>
+template<typename Float, DifferentiationMode Mode>
 void voxelize_cf_2d_generalized(Float const* vertices, uint32_t const num_vertices,
-                                      uint32_t const* edges, uint32_t const num_edges,
-                                      Float* occupancy, uint32_t const height, uint32_t const width,
-                                      dIn<Float, Mode>*  d_vertices,
-                                      dOut<Float, Mode>* d_occupancy)
+                                uint32_t const* edges, uint32_t const num_edges,
+                                Out<Float, Mode>* occupancy, uint32_t const height, uint32_t const width,
+                                dIn<Float, Mode>*  d_vertices,
+                                dOut<Float, Mode>* d_occupancy)
 {
+    constexpr bool Primal = Mode == DifferentiationMode::None;
+
     const Float step_x    = Float(2) / height;
     const Float step_y    = Float(2) / width;
     const Float cell_area = step_x * step_y;
@@ -120,7 +122,7 @@ void voxelize_cf_2d_generalized(Float const* vertices, uint32_t const num_vertic
         Vector<Float, 2> dvn_vec;
         Vector<Float, 2> unit_normal;
 
-        if constexpr (primal)
+        if constexpr (Primal)
         {
             // Only care about y-component of normal for primal
             if (std::abs(normal.y()) < Float(1e-12))
@@ -235,7 +237,7 @@ void voxelize_cf_2d_generalized(Float const* vertices, uint32_t const num_vertic
 
                 const size_t idx = static_cast<size_t>(i * width + j);
 
-                if constexpr (primal)
+                if constexpr (Primal)
                 {
                     // Projected length in x direction
                     const Float len_x = std::abs(p1.x() - p0.x());
@@ -289,33 +291,32 @@ void voxelize_cf_2d_generalized(Float const* vertices, uint32_t const num_vertic
 // 2D wrappers
 template<typename Float>
 void voxelize_cf_2d(Float const* vertices, uint32_t const num_vertices,
-                          uint32_t const* edges, uint32_t const num_edges,
-                          Float* occupancy, uint32_t const height, uint32_t const width)
+                    uint32_t const* edges, uint32_t const num_edges,
+                    Float* occupancy, uint32_t const height, uint32_t const width)
 {
-    return voxelize_cf_2d_generalized<Float, true, DifferentiationMode::Forward>(
+    return voxelize_cf_2d_generalized<Float, DifferentiationMode::None>(
         vertices, num_vertices, edges, num_edges, occupancy, height, width, nullptr, nullptr);
 }
 
 template<typename Float>
 void voxelize_cf_2d_forward(Float const* vertices, uint32_t const num_vertices,
-                                  uint32_t const* edges, uint32_t const num_edges,
-                                  Float* occupancy, uint32_t const height, uint32_t const width,
-                                  Float const* d_vertices, Float* d_occupancy)
+                            uint32_t const* edges, uint32_t const num_edges,
+                            Float const* occupancy, uint32_t const height, uint32_t const width,
+                            Float const* d_vertices, Float* d_occupancy)
 {
-    return voxelize_cf_2d_generalized<Float, false, DifferentiationMode::Forward>(
+    return voxelize_cf_2d_generalized<Float, DifferentiationMode::Forward>(
         vertices, num_vertices, edges, num_edges, occupancy, height, width, d_vertices, d_occupancy);
 }
 
 template<typename Float>
 void voxelize_cf_2d_backward(Float const* vertices, uint32_t const num_vertices,
-                                   uint32_t const* edges, uint32_t const num_edges,
-                                   Float* occupancy, uint32_t const height, uint32_t const width,
-                                   Float* d_vertices, Float const* d_occupancy)
+                             uint32_t const* edges, uint32_t const num_edges,
+                             Float const* occupancy, uint32_t const height, uint32_t const width,
+                             Float* d_vertices, Float const* d_occupancy)
 {
-    return voxelize_cf_2d_generalized<Float, false, DifferentiationMode::Backward>(
+    return voxelize_cf_2d_generalized<Float, DifferentiationMode::Backward>(
         vertices, num_vertices, edges, num_edges, occupancy, height, width, d_vertices, d_occupancy);
 }
-
 
 ///////////////////////////////////////////////////////////////////////////////
 // 3d Case
@@ -388,13 +389,15 @@ void split_polygon_bary(std::vector<Vector<Float, 3>> const& polygon_bary,
     }
 }
 
-template<typename Float, bool primal, DifferentiationMode Mode>
+template<typename Float, DifferentiationMode Mode>
 void voxelize_cf_generalized(Float const* vertices, uint32_t const num_vertices,
-                                   uint32_t const* faces, uint32_t const num_faces,
-                                   Float* occupancy, uint32_t const depth, uint32_t const height, uint32_t const width,
-                                   dIn<Float, Mode>*   d_vertices,
-                                   dOut<Float, Mode>*  d_occupancy)
+                             uint32_t const* faces, uint32_t const num_faces,
+                             Out<Float, Mode>* occupancy, uint32_t const depth, uint32_t const height, uint32_t const width,
+                             dIn<Float, Mode>*  d_vertices,
+                             dOut<Float, Mode>* d_occupancy)
 {
+    constexpr bool Primal = Mode == DifferentiationMode::None;
+
     const Float step_x      = Float(2) / depth;
     const Float step_y      = Float(2) / height;
     const Float step_z      = Float(2) / width;
@@ -431,7 +434,7 @@ void voxelize_cf_generalized(Float const* vertices, uint32_t const num_vertices,
         Vector<Float, 3> dvn_vec;
         Vector<Float, 3> normal;
 
-        if constexpr (primal)
+        if constexpr (Primal)
         {
             const Float normal_z = e1.x() * e2.y() - e1.y() * e2.x();
 
@@ -570,7 +573,7 @@ void voxelize_cf_generalized(Float const* vertices, uint32_t const num_vertices,
                     for (auto const& bary : poly_bary)
                         poly_xyz.push_back(v0 * bary[0] + v1 * bary[1] + v2 * bary[2]);
 
-                    if constexpr (primal)
+                    if constexpr (Primal)
                     {
                         // Compute area of x-y projection
                         const Float area_xy = polygon_area_2d(poly_xyz);
@@ -684,42 +687,42 @@ void voxelize_cf_generalized(Float const* vertices, uint32_t const num_vertices,
 // 3d Wrappers
 template<typename Float>
 void voxelize_cf(Float const* vertices, uint32_t const num_vertices,
-                       uint32_t const* faces, uint32_t const num_faces,
-                       Float* occupancy, uint32_t const depth, uint32_t const height, uint32_t const width)
+                 uint32_t const* faces, uint32_t const num_faces,
+                 Float* occupancy, uint32_t const depth, uint32_t const height, uint32_t const width)
 {
-    return voxelize_cf_generalized<Float, true, DifferentiationMode::Forward>(vertices, num_vertices,
-                                                             faces, num_faces,
-                                                             occupancy, depth, height, width,
-                                                             NULL,
-                                                             NULL);
+    return voxelize_cf_generalized<Float, DifferentiationMode::None>(vertices, num_vertices,
+                                                                     faces, num_faces,
+                                                                     occupancy, depth, height, width,
+                                                                     nullptr,
+                                                                     nullptr);
 }
 
 template<typename Float>
 void voxelize_cf_forward(Float const* vertices, uint32_t const num_vertices,
-                               uint32_t const* faces, uint32_t const num_faces,
-                               Float* occupancy, uint32_t const depth, uint32_t const height, uint32_t const width,
-                               Float const* d_vertices,
-                               Float*       d_occupancy)
+                         uint32_t const* faces, uint32_t const num_faces,
+                         Float const* occupancy, uint32_t const depth, uint32_t const height, uint32_t const width,
+                         Float const* d_vertices,
+                         Float*       d_occupancy)
 {
-    return voxelize_cf_generalized<Float, false, DifferentiationMode::Forward>(vertices, num_vertices,
-                                                             faces, num_faces,
-                                                             occupancy, depth, height, width,
-                                                             d_vertices,
-                                                             d_occupancy);
+    return voxelize_cf_generalized<Float, DifferentiationMode::Forward>(vertices, num_vertices,
+                                                                        faces, num_faces,
+                                                                        occupancy, depth, height, width,
+                                                                        d_vertices,
+                                                                        d_occupancy);
 }
 
 template<typename Float>
 void voxelize_cf_backward(Float const* vertices, uint32_t const num_vertices,
-                               uint32_t const* faces, uint32_t const num_faces,
-                               Float* occupancy, uint32_t const depth, uint32_t const height, uint32_t const width,
-                               Float* d_vertices,
-                               Float const*       d_occupancy)
+                          uint32_t const* faces, uint32_t const num_faces,
+                          Float const* occupancy, uint32_t const depth, uint32_t const height, uint32_t const width,
+                          Float*       d_vertices,
+                          Float const* d_occupancy)
 {
-    return voxelize_cf_generalized<Float, false, DifferentiationMode::Backward>(vertices, num_vertices,
-                                                             faces, num_faces,
-                                                             occupancy, depth, height, width,
-                                                             d_vertices,
-                                                             d_occupancy);
+    return voxelize_cf_generalized<Float, DifferentiationMode::Backward>(vertices, num_vertices,
+                                                                         faces, num_faces,
+                                                                         occupancy, depth, height, width,
+                                                                         d_vertices,
+                                                                         d_occupancy);
 }
 
 } // namespace dvx
