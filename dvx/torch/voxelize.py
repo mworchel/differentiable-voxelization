@@ -4,8 +4,8 @@ import torch
 from typing import Any, Optional, Tuple
 import warnings
 
-import dvx.common
 import dvx_ext
+from .._common import get_half_voxel_size, splitmix64
 
 __all__ = ["voxelize", "VoxelizeFunc"]
 
@@ -85,7 +85,7 @@ def voxelize(n: int, vertices: torch.Tensor, indices: torch.Tensor, method: str 
     dim = vertices.shape[1]
     grid_shape = [n]*dim
 
-    half_voxel_size = dvx.common.half_voxel_size(n)
+    half_voxel_size = get_half_voxel_size(n)
     if filter_radius is None:
         filter_radius = half_voxel_size
     elif method == 'cf' and not math.isclose(half_voxel_size, filter_radius):
@@ -105,7 +105,7 @@ def voxelize(n: int, vertices: torch.Tensor, indices: torch.Tensor, method: str 
         backward_params['filter_radius']           = filter_radius
         # Specifying a primal seed always seeds the backward pass
         if primal_params['seed'] is not None and backward_params['seed'] is None:
-            backward_params['seed'] = dvx.common._splitmix64(primal_params['seed'])
+            backward_params['seed'] = splitmix64(primal_params['seed'])
 
     device = vertices.device
     if device.type != "cpu":

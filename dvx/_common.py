@@ -1,10 +1,10 @@
-def half_voxel_size(resolution: int) -> float:
+def get_half_voxel_size(resolution: int) -> float:
     """Returns half the size of a voxel given the resolution of the voxel grid in one dimension."""
     return 1 / resolution # = 0.5 * (2 / resolution)
                           #          |
                           #        size of the volume 
 
-def _splitmix64(x: int) -> int:
+def splitmix64(x: int) -> int:
     # See: https://prng.di.unimi.it/splitmix.c
     MASK = 0xFFFFFFFFFFFFFFFF
     z = (x + 0x9E3779B97F4A7C15) & MASK

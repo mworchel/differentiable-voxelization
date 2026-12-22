@@ -1,7 +1,3 @@
-from .voxelize import *
+from dvx_ext import __version__, build_type as extension_build_type
 
-# Expose version and some helpful functions from the (parent) extension module
-import dvx_ext
-
-__version__ = dvx_ext.__version__
-extension_build_type = dvx_ext.build_type
+from .voxelize import voxelize, VoxelizeFunc
