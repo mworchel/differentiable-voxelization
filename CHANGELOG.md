@@ -6,6 +6,7 @@
 
 - `dvx.torch.voxelize` accepts `seed` and `seed_grad` parameters passed to the Monte Carlo integrator, making results reproducible (the low-level `dvx_ext` functions now also accept a seed).
 - Importing a debug build prints a performance warning.
+- `dvx_ext` stubs for autocompletion.
 
 ### Changed
 
