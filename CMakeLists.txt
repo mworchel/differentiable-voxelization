@@ -36,6 +36,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 if (MSVC)
     add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/MP>)
+    add_compile_definitions(_USE_MATH_DEFINES)
 endif()
 
 option(DVX_BUILD_KERNELS "Build the CUDA kernels" OFF)

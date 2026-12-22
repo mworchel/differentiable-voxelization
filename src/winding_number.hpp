@@ -1,9 +1,9 @@
 #pragma once
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 #include <cstdint>
 
+#include "common.hpp"
 #include "math.hpp"
 
 namespace dvx
@@ -36,7 +36,7 @@ Float generalized_winding_number(Float const* vertices, uint32_t const num_verti
                 return dot(cross(e[0], e[1]), e[2]);
         }();
         Float const beta = ((N == 2) ? dot(e[0], e[1]) : 1 + dot(e[0], e[1]) + dot(e[1], e[2]) + dot(e[2], e[0]));
-        occupancy += atan2(alpha, beta);
+        occupancy += MAYBE_STD(atan2)(alpha, beta);
     }
 
     Float normalization = (N == 2) ? 2 * M_PI : 0.5 * 4 * M_PI;

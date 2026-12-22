@@ -1,12 +1,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
-#include <limits>
 #include <optional>
 #include <random>
 #include <stdexcept>
-#define _USE_MATH_DEFINES
-#include <cmath>
 
 #include <nanobind/nanobind.h>
 #include <nanobind/ndarray.h>
@@ -16,10 +13,8 @@
 #include <nanobind/stl/vector.h>
 
 #include "closed_form.hpp"
-#include "common.hpp"
 #include "filter.hpp"
 #include "log.hpp"
-#include "math.hpp"
 #include "monte_carlo.hpp"
 
 namespace nb = nanobind;
