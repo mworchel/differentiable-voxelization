@@ -96,10 +96,6 @@ void voxelize_mc(nb::ndarray<Float const, nb::c_contig> const&    vertices,
 
     unsigned int dim = vertices.shape(1);
 
-    dvx::Filter<Float> filter{
-        .type   = dvx::FilterType::Box,
-        .radius = filter_radius};
-
     dvx::MonteCarloParameters mc_params{
         .num_samples    = num_samples_per_voxel,
         .sampling_flags = sampling_flags,
@@ -108,11 +104,11 @@ void voxelize_mc(nb::ndarray<Float const, nb::c_contig> const&    vertices,
     if (dim == 2)
         dvx::voxelize_mc_2d<Float>(vertices.data(), vertices.shape(0), simplices.data(), simplices.shape(0),
                                    occupancy.data(), occupancy.shape(0), occupancy.shape(1),
-                                   mc_params, filter);
+                                   mc_params, dvx::Filter<Float, 2>(dvx::FilterType::Box, filter_radius));
     if (dim == 3)
         dvx::voxelize_mc_3d<Float>(vertices.data(), vertices.shape(0), simplices.data(), simplices.shape(0),
                                    occupancy.data(), occupancy.shape(0), occupancy.shape(1), occupancy.shape(2),
-                                   mc_params, filter);
+                                   mc_params, dvx::Filter<Float, 3>(dvx::FilterType::Box, filter_radius));
 }
 
 template<typename Float>
@@ -130,10 +126,6 @@ void voxelize_forward_mc(nb::ndarray<Float const, nb::c_contig> const&    vertic
 
     unsigned int dim = vertices.shape(1);
 
-    dvx::Filter<Float> filter{
-        .type   = dvx::FilterType::Box,
-        .radius = filter_radius};
-
     dvx::MonteCarloParameters mc_params{
         .num_samples    = num_samples_per_simplex,
         .sampling_flags = sampling_flags,
@@ -143,12 +135,12 @@ void voxelize_forward_mc(nb::ndarray<Float const, nb::c_contig> const&    vertic
         dvx::d_voxelize_mc_2d<Float, dvx::DifferentiationMode::Forward>(vertices.data(), vertices.shape(0), simplices.data(), simplices.shape(0),
                                                                         occupancy.data(), occupancy.shape(0), occupancy.shape(1),
                                                                         d_vertices.data(), d_occupancy.data(),
-                                                                        mc_params, filter);
+                                                                        mc_params, dvx::Filter<Float, 2>(dvx::FilterType::Box, filter_radius));
     if (dim == 3)
         dvx::d_voxelize_mc_3d<Float, dvx::DifferentiationMode::Forward>(vertices.data(), vertices.shape(0), simplices.data(), simplices.shape(0),
                                                                         occupancy.data(), occupancy.shape(0), occupancy.shape(1), occupancy.shape(2),
                                                                         d_vertices.data(), d_occupancy.data(),
-                                                                        mc_params, filter);
+                                                                        mc_params, dvx::Filter<Float, 3>(dvx::FilterType::Box, filter_radius));
 }
 
 template<typename Float>
@@ -166,10 +158,6 @@ void voxelize_backward_mc(nb::ndarray<Float const, nb::c_contig> const&    verti
 
     unsigned int dim = vertices.shape(1);
 
-    dvx::Filter<Float> filter{
-        .type   = dvx::FilterType::Box,
-        .radius = filter_radius};
-
     dvx::MonteCarloParameters mc_params{
         .num_samples    = num_samples_per_simplex,
         .sampling_flags = sampling_flags,
@@ -179,12 +167,12 @@ void voxelize_backward_mc(nb::ndarray<Float const, nb::c_contig> const&    verti
         dvx::d_voxelize_mc_2d<Float, dvx::DifferentiationMode::Backward>(vertices.data(), vertices.shape(0), simplices.data(), simplices.shape(0),
                                                                          occupancy.data(), occupancy.shape(0), occupancy.shape(1),
                                                                          d_vertices.data(), d_occupancy.data(),
-                                                                         mc_params, filter);
+                                                                         mc_params, dvx::Filter<Float, 2>(dvx::FilterType::Box, filter_radius));
     if (dim == 3)
         dvx::d_voxelize_mc_3d<Float, dvx::DifferentiationMode::Backward>(vertices.data(), vertices.shape(0), simplices.data(), simplices.shape(0),
                                                                          occupancy.data(), occupancy.shape(0), occupancy.shape(1), occupancy.shape(2),
                                                                          d_vertices.data(), d_occupancy.data(),
-                                                                         mc_params, filter);
+                                                                         mc_params, dvx::Filter<Float, 3>(dvx::FilterType::Box, filter_radius));
 }
 
 template<typename Float>

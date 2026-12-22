@@ -40,16 +40,16 @@ struct MonteCarloParameters
 };
 
 template<typename Float, unsigned int N>
-void maybe_emit_small_filter_warning(char const* caller_name, uint32_t num_samples, Vector<Float, N> const& half_voxel_size, Filter<Float> const& filter)
+void maybe_emit_small_filter_warning(char const* caller_name, uint32_t num_samples, Vector<Float, N> const& half_voxel_size, Filter<Float, N> const& filter)
 {
     for (unsigned int i = 0; (i < N) && num_samples < 16; ++i)
     {
-        if (filter.radius < half_voxel_size[i])
+        if (filter.radius() < half_voxel_size[i])
         {
             log_message(LogLevel::Warn, "%s: The filter radius (%f) is smaller than half a voxel in dimension %d (%f). "
                                         "For low sample counts, this might lead to voxels without valid samples. "
                                         "Consider increasing the sample count or the filter radius.",
-                                        caller_name, filter.radius, i, half_voxel_size[i]);
+                                        caller_name, filter.radius(), i, half_voxel_size[i]);
             break; // Only emit this warning once
         }
     }
@@ -60,7 +60,7 @@ void voxelize_mc_2d(Float const* vertices, uint32_t const num_vertices,
                     uint32_t const* edges, uint32_t const num_edges,
                     Float* occupancy, uint32_t const height, uint32_t const width,
                     MonteCarloParameters const& mc_params,
-                    Filter<Float> const& filter)
+                    Filter<Float, 2> const& filter)
 {
     log_message(LogLevel::Trace, "dvx::voxelize_mc_2d(): mesh=[%d vertices, %d simplices] grid=[%d,%d] mc=[%d samples, stratified:%d, adaptive:%d]",
                 num_vertices, num_edges,
@@ -85,7 +85,7 @@ void voxelize_mc_2d(Float const* vertices, uint32_t const num_vertices,
     {
         create_bitset(&mask, grid.num_elements(), allocator);
         mark_boundary_voxels<Float, 2>(vertices, edges, num_edges,
-                                       grid, filter.radius, &mask);
+                                       grid, filter.radius(), &mask);
     }
 
     std::mt19937_64                       engine(mc_params.seed);
@@ -173,7 +173,7 @@ void voxelize_mc_2d(Float const* vertices, uint32_t const num_vertices,
 
         int32_t min_coord[2];
         int32_t max_coord[2];
-        get_grid_support<Float, 2>(sample_grid_coord, filter.radius / voxel_size, min_coord, max_coord);
+        get_grid_support<Float, 2>(sample_grid_coord, filter.radius() / voxel_size, min_coord, max_coord);
 
         for (int32_t ny = std::max(min_coord[1], 0); ny < std::min(static_cast<int32_t>(grid.height()), max_coord[1] + 1); ++ny)
         {
@@ -208,7 +208,7 @@ void d_voxelize_mc_2d(Float const* vertices, uint32_t const num_vertices,
                       dIn<Float, Mode>*           d_vertices,
                       dOut<Float, Mode>*          d_occupancy,
                       MonteCarloParameters const& mc_params,
-                      Filter<Float> const         filter)
+                      Filter<Float, 2> const      filter)
 {
     static_assert(Mode != DifferentiationMode::None, "Differentiation mode must be Forward or Backward.");
 
@@ -270,7 +270,7 @@ void d_voxelize_mc_2d(Float const* vertices, uint32_t const num_vertices,
 
             int32_t min_coord[2];
             int32_t max_coord[2];
-            get_grid_support<Float, 2>(sample_grid_coord, filter.radius / voxel_size, min_coord, max_coord);
+            get_grid_support<Float, 2>(sample_grid_coord, filter.radius() / voxel_size, min_coord, max_coord);
 
             for (int32_t ny = std::max(min_coord[1], 0); ny < std::min(static_cast<int32_t const>(height), max_coord[1] + 1); ++ny)
             {
@@ -308,7 +308,7 @@ void voxelize_mc_3d(Float const* vertices, uint32_t num_vertices,
                     uint32_t const* faces, uint32_t num_faces,
                     Float* occupancy, uint32_t const depth, uint32_t const height, uint32_t const width,
                     MonteCarloParameters const& mc_params,
-                    Filter<Float> const&        filter)
+                    Filter<Float, 3> const&     filter)
 {
     // TODO: Inject into this function
     Allocator& allocator = DefaultAllocator::instance();
@@ -328,7 +328,7 @@ void voxelize_mc_3d(Float const* vertices, uint32_t num_vertices,
     {
         create_bitset(&mask, grid.num_elements(), allocator);
         mark_boundary_voxels<Float, 3>(vertices, faces, num_faces,
-                                       grid, filter.radius, &mask);
+                                       grid, filter.radius(), &mask);
     }
 
     std::mt19937_64                       engine(mc_params.seed);
@@ -388,7 +388,7 @@ void voxelize_mc_3d(Float const* vertices, uint32_t num_vertices,
 
         int32_t min_coord[3];
         int32_t max_coord[3];
-        get_grid_support<Float, 3>(sample_grid_coord, filter.radius / voxel_size, min_coord, max_coord);
+        get_grid_support<Float, 3>(sample_grid_coord, filter.radius() / voxel_size, min_coord, max_coord);
 
         for (int32_t nz = std::max(min_coord[2], 0); nz < std::min(static_cast<int32_t const>(grid.depth()), max_coord[2] + 1); ++nz)
         {
@@ -427,7 +427,7 @@ void d_voxelize_mc_3d(Float const* vertices, uint32_t const num_vertices,
                       dIn<Float, Mode>*           d_vertices,
                       dOut<Float, Mode>*          d_occupancy,
                       MonteCarloParameters const& mc_params,
-                      Filter<Float> const         filter)
+                      Filter<Float, 3> const      filter)
 {
     static_assert(Mode != DifferentiationMode::None, "Differentiation mode must be Forward or Backward.");
 
@@ -493,7 +493,7 @@ void d_voxelize_mc_3d(Float const* vertices, uint32_t const num_vertices,
 
             int32_t min_coord[3];
             int32_t max_coord[3];
-            get_grid_support<Float, 3>(sample_grid_coord, filter.radius / voxel_size, min_coord, max_coord);
+            get_grid_support<Float, 3>(sample_grid_coord, filter.radius() / voxel_size, min_coord, max_coord);
 
             for (int32_t nz = std::max(min_coord[2], 0); nz < std::min(static_cast<int32_t const>(depth), max_coord[2] + 1); ++nz)
             {
