@@ -3,6 +3,7 @@ import numpy as np
 from pathlib import Path
 import pytest
 import trimesh
+from typing import Optional
 
 import utils
 
@@ -79,47 +80,81 @@ def test_monte_carlo_seed_usage(dim: int, precision: int, sampling_flags: int):
 
     resolution = 16
     num_samples = 4
-    filter_radius = 0.5 * (2 / resolution) # half a voxel size
+    grid_shape = [resolution]*dim
+
+    d_v_in      = rng.standard_normal(v.shape).astype(dtype)
+    d_output_in = rng.standard_normal(grid_shape).astype(dtype)
 
     voxelize_func = getattr(dvx_ext, f"voxelize_mc_f{precision}")
-
-    outputs = []
-    for seed in [42, 42, 43, None, None]:
-        output = np.zeros([resolution]*dim, dtype=dtype)
-        voxelize_func(v, f, output, num_samples_per_voxel=num_samples, filter_radius=filter_radius, sampling_flags=sampling_flags, seed=seed)
-        outputs.append(output)
-
-    assert np.array_equal(outputs[0], outputs[1]), "Voxelization is not reproducible with the same seed."
-    assert not np.array_equal(outputs[0], outputs[2]), "Voxelization is reproducible with different seeds."
-    assert not np.array_equal(outputs[3], outputs[4]), "Voxelization is reproducible with random seeds (seed = None)."
-
     voxelize_forward_func = getattr(dvx_ext, f"voxelize_forward_mc_f{precision}")
-
-    d_v = rng.standard_normal(v.shape).astype(dtype)
-
-    d_outputs = []
-    for seed in [42, 42, 43, None, None]:
-        d_output = np.zeros([resolution]*dim, dtype=dtype)
-        voxelize_forward_func(v, f, outputs[0], d_vertices=d_v, d_occupancy=d_output, num_samples_per_simplex=num_samples, filter_radius=filter_radius, sampling_flags=sampling_flags, seed=seed)
-        d_outputs.append(d_output)
-
-    assert np.array_equal(d_outputs[0], d_outputs[1], equal_nan=equal_nan), "Forward differentiation is not reproducible with the same seed."
-    assert not np.array_equal(d_outputs[0], d_outputs[2], equal_nan=equal_nan), "Forward differentiation is reproducible with different seeds."
-    assert not np.array_equal(d_outputs[3], d_outputs[4], equal_nan=equal_nan), "Forward differentiation is reproducible with random seeds (seed = None)."
-
     voxelize_backward_func = getattr(dvx_ext, f"voxelize_backward_mc_f{precision}")
+
+    def run(seed: Optional[int]):
+        output   = np.zeros(grid_shape, dtype=dtype)
+        d_output = np.zeros(grid_shape, dtype=dtype)
+        d_v      = np.zeros_like(v)
+        voxelize_func(v, f, output, num_samples_per_voxel=num_samples, sampling_flags=sampling_flags, seed=seed)
+        voxelize_forward_func(v, f, output, d_vertices=d_v_in, d_occupancy=d_output, num_samples_per_simplex=num_samples, sampling_flags=sampling_flags, seed=seed)
+        voxelize_backward_func(v, f, output, d_vertices=d_v, d_occupancy=d_output_in, num_samples_per_simplex=num_samples, sampling_flags=sampling_flags, seed=seed)
+        return {'Voxelization': output, 'Forward differentiation': d_output, 'Backward differentiation': d_v}
+
+    reference      = run(seed=42)
+    same_seed      = run(seed=42)
+    different_seed = run(seed=43)
+    random_1       = run(seed=None)
+    random_2       = run(seed=None)
+
+    for name in reference.keys():
+        assert np.array_equal(reference[name], same_seed[name], equal_nan=equal_nan), f"{name} is not reproducible with the same seed."
+        assert not np.array_equal(reference[name], different_seed[name], equal_nan=equal_nan), f"{name} is reproducible with different seeds."
+        assert not np.array_equal(random_1[name], random_2[name], equal_nan=equal_nan), f"{name} is reproducible with random seeds (`seed = None`)."
+
+@pytest.mark.parametrize("precision", TEST_PRECISIONS)
+@pytest.mark.parametrize("grid_shape", [(8, 16), (16, 8), (8, 16, 32), (32, 8, 16), (16, 32, 8)], ids=lambda shape: "x".join(map(str, shape)))
+def test_monte_carlo_filter_radius(precision: int, grid_shape: tuple):
+    # Test whether the Monte Carlo voxelization uses the filter radius, and whether it defaults to half the largest voxel if not specified
+
+    dim = len(grid_shape)
     
-    d_output = rng.standard_normal([resolution]*dim).astype(dtype)
+    # FIXME: The 2D test shape contains zero-length elements, which is a known problem producing NaN outputs
+    equal_nan = True if dim == 2 else False
 
-    d_vs = []
-    for seed in [42, 42, 43, None, None]:
-        d_v = np.zeros_like(v)
-        voxelize_backward_func(v, f, outputs[0], d_vertices=d_v, d_occupancy=d_output, num_samples_per_simplex=num_samples, filter_radius=filter_radius, sampling_flags=sampling_flags, seed=seed)
-        d_vs.append(d_v)
+    rng = np.random.default_rng(seed=0)
 
-    assert np.array_equal(d_vs[0], d_vs[1], equal_nan=equal_nan), "Backward differentiation is not reproducible with the same seed."
-    assert not np.array_equal(d_vs[0], d_vs[2], equal_nan=equal_nan), "Backward differentiation is reproducible with different seeds."
-    assert not np.array_equal(d_vs[3], d_vs[4], equal_nan=equal_nan), "Backward differentiation is reproducible with random seeds (seed = None)."
+    dtype = getattr(np, f"float{precision}")
+
+    v, f, _ = load_test_shape(dim=dim)
+    v = v.astype(dtype)
+
+    d_v_in      = rng.standard_normal(v.shape).astype(dtype)
+    d_output_in = rng.standard_normal(grid_shape).astype(dtype)
+
+    num_samples = 4
+
+    voxelize_func          = getattr(dvx_ext, f"voxelize_mc_f{precision}")
+    voxelize_forward_func  = getattr(dvx_ext, f"voxelize_forward_mc_f{precision}")
+    voxelize_backward_func = getattr(dvx_ext, f"voxelize_backward_mc_f{precision}")
+
+    def run(**kwargs):
+        output   = np.zeros(grid_shape, dtype=dtype)
+        d_output = np.zeros(grid_shape, dtype=dtype)
+        d_v      = np.zeros_like(v)
+        voxelize_func(v, f, output, num_samples_per_voxel=num_samples, seed=0, **kwargs)
+        voxelize_forward_func(v, f, output, d_vertices=d_v_in, d_occupancy=d_output, num_samples_per_simplex=num_samples, seed=0, **kwargs)
+        voxelize_backward_func(v, f, output, d_vertices=d_v, d_occupancy=d_output_in, num_samples_per_simplex=num_samples, seed=0, **kwargs)
+        return {'Voxelization': output, 'Forward differentiation': d_output, 'Backward differentiation': d_v}
+
+    expected_radius = 0.5 * (2 / min(grid_shape)) # half of the largest voxel size
+
+    expected = run(filter_radius=expected_radius)
+    omitted  = run()
+    none     = run(filter_radius=None)
+    other    = run(filter_radius=1.0)
+
+    for name in expected.keys():
+        assert np.array_equal(omitted[name], expected[name], equal_nan=equal_nan), f"{name} does not match the default filter radius if it is omitted."
+        assert np.array_equal(none[name], expected[name], equal_nan=equal_nan), f"{name} does not match the default filter radius if it is `None`."
+        assert not np.array_equal(other[name], expected[name], equal_nan=equal_nan), f"{name} is not affected by the filter radius."
 
 # Minimal tests for framework frontends (primal + gradient)
 @pytest.mark.parametrize("device", ["cpu", "cuda"])

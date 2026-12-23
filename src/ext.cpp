@@ -79,13 +79,36 @@ void validate_common_differential_voxelize_arguments(auto const& vertices,
 }
 
 template<typename Float>
+Float validate_filter_radius(std::optional<Float> filter_radius, uint32_t width, uint32_t height, uint32_t depth)
+{
+    if (filter_radius.has_value())
+    {
+        if (*filter_radius < Float(0))
+            throw std::invalid_argument("Filter radius must be non-negative");
+
+        return *filter_radius;
+    }
+
+    dvx::Extent<3> const        grid{width, height, depth};
+    dvx::Vector<Float, 3> const half_voxel_size = Float(0.5) * get_voxel_size<Float, 3>(grid);
+
+    Float max_half_voxel_size = std::max(half_voxel_size[0], half_voxel_size[1]);
+    if (depth != 0) // 3D
+        max_half_voxel_size = std::max(max_half_voxel_size, half_voxel_size[2]);
+
+    log_message(dvx::LogLevel::Info,
+                "validate_filter_radius(): Setting filter radius to default value %f (half of the maximum voxel size).", max_half_voxel_size);
+    return max_half_voxel_size;
+}
+
+template<typename Float>
 void voxelize_mc(nb::ndarray<Float const, nb::c_contig> const&    vertices,
                  nb::ndarray<uint32_t const, nb::c_contig> const& simplices,
                  nb::ndarray<Float, nb::c_contig> const&          occupancy,
                  uint32_t                                         num_samples_per_voxel,
                  dvx::SamplingFlags                               sampling_flags,
                  std::optional<uint64_t>                          seed,
-                 Float                                            filter_radius)
+                 std::optional<Float>                             filter_radius)
 {
     validate_common_voxelize_arguments(vertices, simplices, occupancy);
 
@@ -96,14 +119,20 @@ void voxelize_mc(nb::ndarray<Float const, nb::c_contig> const&    vertices,
         .sampling_flags = sampling_flags,
         .seed           = seed ? *seed : static_cast<uint64_t>(std::random_device{}())};
 
+    uint32_t const width  = dim == 3 ? occupancy.shape(2) : occupancy.shape(1);
+    uint32_t const height = dim == 3 ? occupancy.shape(1) : occupancy.shape(0);
+    uint32_t const depth  = dim == 3 ? occupancy.shape(0) : 0;
+    
+    Float const filter_radius_validated = validate_filter_radius(filter_radius, width, height, depth);
+
     if (dim == 2)
         dvx::voxelize_mc_2d<Float>(vertices.data(), vertices.shape(0), simplices.data(), simplices.shape(0),
                                    occupancy.data(), occupancy.shape(0), occupancy.shape(1),
-                                   mc_params, dvx::Filter<Float, 2>(dvx::FilterType::Box, filter_radius));
+                                   mc_params, dvx::Filter<Float, 2>(dvx::FilterType::Box, filter_radius_validated));
     if (dim == 3)
         dvx::voxelize_mc_3d<Float>(vertices.data(), vertices.shape(0), simplices.data(), simplices.shape(0),
                                    occupancy.data(), occupancy.shape(0), occupancy.shape(1), occupancy.shape(2),
-                                   mc_params, dvx::Filter<Float, 3>(dvx::FilterType::Box, filter_radius));
+                                   mc_params, dvx::Filter<Float, 3>(dvx::FilterType::Box, filter_radius_validated));
 }
 
 template<typename Float>
@@ -115,7 +144,7 @@ void voxelize_forward_mc(nb::ndarray<Float const, nb::c_contig> const&    vertic
                          uint32_t                                         num_samples_per_simplex,
                          dvx::SamplingFlags                               sampling_flags,
                          std::optional<uint64_t>                          seed,
-                         Float                                            filter_radius)
+                         std::optional<Float>                             filter_radius)
 {
     validate_common_differential_voxelize_arguments(vertices, simplices, occupancy, d_vertices, d_occupancy);
 
@@ -126,16 +155,22 @@ void voxelize_forward_mc(nb::ndarray<Float const, nb::c_contig> const&    vertic
         .sampling_flags = sampling_flags,
         .seed           = seed ? *seed : static_cast<uint64_t>(std::random_device{}())};
 
+    uint32_t const width  = dim == 3 ? occupancy.shape(2) : occupancy.shape(1);
+    uint32_t const height = dim == 3 ? occupancy.shape(1) : occupancy.shape(0);
+    uint32_t const depth  = dim == 3 ? occupancy.shape(0) : 0;
+
+    Float const filter_radius_validated = validate_filter_radius(filter_radius, width, height, depth);
+
     if (dim == 2)
         dvx::d_voxelize_mc_2d<Float, dvx::DifferentiationMode::Forward>(vertices.data(), vertices.shape(0), simplices.data(), simplices.shape(0),
                                                                         occupancy.data(), occupancy.shape(0), occupancy.shape(1),
                                                                         d_vertices.data(), d_occupancy.data(),
-                                                                        mc_params, dvx::Filter<Float, 2>(dvx::FilterType::Box, filter_radius));
+                                                                        mc_params, dvx::Filter<Float, 2>(dvx::FilterType::Box, filter_radius_validated));
     if (dim == 3)
         dvx::d_voxelize_mc_3d<Float, dvx::DifferentiationMode::Forward>(vertices.data(), vertices.shape(0), simplices.data(), simplices.shape(0),
                                                                         occupancy.data(), occupancy.shape(0), occupancy.shape(1), occupancy.shape(2),
                                                                         d_vertices.data(), d_occupancy.data(),
-                                                                        mc_params, dvx::Filter<Float, 3>(dvx::FilterType::Box, filter_radius));
+                                                                        mc_params, dvx::Filter<Float, 3>(dvx::FilterType::Box, filter_radius_validated));
 }
 
 template<typename Float>
@@ -147,7 +182,7 @@ void voxelize_backward_mc(nb::ndarray<Float const, nb::c_contig> const&    verti
                           uint32_t                                         num_samples_per_simplex,
                           dvx::SamplingFlags                               sampling_flags,
                           std::optional<uint64_t>                          seed,
-                          Float                                            filter_radius)
+                          std::optional<Float>                             filter_radius)
 {
     validate_common_differential_voxelize_arguments(vertices, simplices, occupancy, d_vertices, d_occupancy);
 
@@ -158,16 +193,22 @@ void voxelize_backward_mc(nb::ndarray<Float const, nb::c_contig> const&    verti
         .sampling_flags = sampling_flags,
         .seed           = seed ? *seed : static_cast<uint64_t>(std::random_device{}())};
 
+    uint32_t const width  = dim == 3 ? occupancy.shape(2) : occupancy.shape(1);
+    uint32_t const height = dim == 3 ? occupancy.shape(1) : occupancy.shape(0);
+    uint32_t const depth  = dim == 3 ? occupancy.shape(0) : 0;
+
+    Float const filter_radius_validated = validate_filter_radius(filter_radius, width, height, depth);
+
     if (dim == 2)
         dvx::d_voxelize_mc_2d<Float, dvx::DifferentiationMode::Backward>(vertices.data(), vertices.shape(0), simplices.data(), simplices.shape(0),
                                                                          occupancy.data(), occupancy.shape(0), occupancy.shape(1),
                                                                          d_vertices.data(), d_occupancy.data(),
-                                                                         mc_params, dvx::Filter<Float, 2>(dvx::FilterType::Box, filter_radius));
+                                                                         mc_params, dvx::Filter<Float, 2>(dvx::FilterType::Box, filter_radius_validated));
     if (dim == 3)
         dvx::d_voxelize_mc_3d<Float, dvx::DifferentiationMode::Backward>(vertices.data(), vertices.shape(0), simplices.data(), simplices.shape(0),
                                                                          occupancy.data(), occupancy.shape(0), occupancy.shape(1), occupancy.shape(2),
                                                                          d_vertices.data(), d_occupancy.data(),
-                                                                         mc_params, dvx::Filter<Float, 3>(dvx::FilterType::Box, filter_radius));
+                                                                         mc_params, dvx::Filter<Float, 3>(dvx::FilterType::Box, filter_radius_validated));
 }
 
 template<typename Float>
@@ -253,12 +294,12 @@ NB_MODULE(dvx_ext, m)
 
     m.attr("DefaultSamplingFlags") = dvx::DefaultSamplingFlags;
 
-#define BIND_FUNCTIONS(type, tag)                                                                                                                                                                                                                                                                                                                   \
-    m.def("voxelize_mc" tag, voxelize_mc<type>, nb::arg("vertices"), nb::arg("simplices"), nb::arg("occupancy").noconvert(), nb::arg("num_samples_per_voxel"), nb::arg("sampling_flags") = dvx::DefaultSamplingFlags, nb::arg("seed") = std::nullopt, nb::arg("filter_radius"));                                                                    \
-    m.def("voxelize_forward_mc" tag, voxelize_forward_mc<type>, nb::arg("vertices"), nb::arg("simplices"), nb::arg("occupancy"), nb::arg("d_vertices"), nb::arg("d_occupancy").noconvert(), nb::arg("num_samples_per_simplex"), nb::arg("sampling_flags") = dvx::DefaultSamplingFlags, nb::arg("seed") = std::nullopt, nb::arg("filter_radius"));   \
-    m.def("voxelize_backward_mc" tag, voxelize_backward_mc<type>, nb::arg("vertices"), nb::arg("simplices"), nb::arg("occupancy"), nb::arg("d_vertices").noconvert(), nb::arg("d_occupancy"), nb::arg("num_samples_per_simplex"), nb::arg("sampling_flags") = dvx::DefaultSamplingFlags, nb::arg("seed") = std::nullopt, nb::arg("filter_radius")); \
-    m.def("voxelize_cf" tag, voxelize_cf<type>, nb::arg("vertices"), nb::arg("simplices"), nb::arg("occupancy").noconvert());                                                                                                                                                                                                                       \
-    m.def("voxelize_forward_cf" tag, voxelize_forward_cf<type>, nb::arg("vertices"), nb::arg("simplices"), nb::arg("occupancy"), nb::arg("d_vertices"), nb::arg("d_occupancy").noconvert());                                                                                                                                                        \
+#define BIND_FUNCTIONS(type, tag)                                                                                                                                                                                                                                                                                                                                  \
+    m.def("voxelize_mc" tag, voxelize_mc<type>, nb::arg("vertices"), nb::arg("simplices"), nb::arg("occupancy").noconvert(), nb::arg("num_samples_per_voxel"), nb::arg("sampling_flags") = dvx::DefaultSamplingFlags, nb::arg("seed") = std::nullopt, nb::arg("filter_radius") = std::nullopt);                                                                    \
+    m.def("voxelize_forward_mc" tag, voxelize_forward_mc<type>, nb::arg("vertices"), nb::arg("simplices"), nb::arg("occupancy"), nb::arg("d_vertices"), nb::arg("d_occupancy").noconvert(), nb::arg("num_samples_per_simplex"), nb::arg("sampling_flags") = dvx::DefaultSamplingFlags, nb::arg("seed") = std::nullopt, nb::arg("filter_radius") = std::nullopt);   \
+    m.def("voxelize_backward_mc" tag, voxelize_backward_mc<type>, nb::arg("vertices"), nb::arg("simplices"), nb::arg("occupancy"), nb::arg("d_vertices").noconvert(), nb::arg("d_occupancy"), nb::arg("num_samples_per_simplex"), nb::arg("sampling_flags") = dvx::DefaultSamplingFlags, nb::arg("seed") = std::nullopt, nb::arg("filter_radius") = std::nullopt); \
+    m.def("voxelize_cf" tag, voxelize_cf<type>, nb::arg("vertices"), nb::arg("simplices"), nb::arg("occupancy").noconvert());                                                                                                                                                                                                                                      \
+    m.def("voxelize_forward_cf" tag, voxelize_forward_cf<type>, nb::arg("vertices"), nb::arg("simplices"), nb::arg("occupancy"), nb::arg("d_vertices"), nb::arg("d_occupancy").noconvert());                                                                                                                                                                       \
     m.def("voxelize_backward_cf" tag, voxelize_backward_cf<type>, nb::arg("vertices"), nb::arg("simplices"), nb::arg("occupancy"), nb::arg("d_vertices").noconvert(), nb::arg("d_occupancy"));
 
     BIND_FUNCTIONS(float, "_f32")

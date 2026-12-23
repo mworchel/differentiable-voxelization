@@ -11,6 +11,7 @@
 
 - The bandsaw demo notebook more closely matches the paper visualizations.
 - The low-level `dvx_ext` functions no longer convert output arrays implicitly. Previously, outputs could be written to a temporary copy and be lost. Arrays with unsuitable memory layouts or data types are now rejected.
+- The filter radius is now an optional parameter for the low-level `dvx_ext` Monte Carlo functions, falling back to a default of half the voxel size.
 
 ### Fixed
 
