@@ -4,15 +4,15 @@
 
 ### Added
 
-- `dvx.torch.voxelize` accepts `seed` and `seed_grad` parameters passed to the Monte Carlo integrator, making results reproducible (the low-level `dvx_ext` functions now also accept a seed).
+- `dvx.torch.voxelize` accepts `seed` and `seed_grad` parameters passed to the Monte Carlo integrator, making results reproducible (the low-level C++ functions now also accept a seed).
 - Importing a debug build prints a performance warning.
 - `dvx_ext` stubs for autocompletion.
 
 ### Changed
 
 - The bandsaw demo notebook more closely matches the paper visualizations.
-- The low-level `dvx_ext` functions no longer convert output arrays implicitly. Previously, outputs could be written to a temporary copy and be lost. Arrays with unsuitable memory layouts or data types are now rejected.
-- The filter radius is now an optional parameter for the low-level `dvx_ext` Monte Carlo functions, falling back to a default of half the voxel size.
+- The `dvx_ext` functions no longer convert output arrays implicitly. Previously, outputs could be written to a temporary copy and be lost. Arrays with unsuitable memory layouts or data types are now rejected.
+- The filter radius is now an optional parameter for the `dvx_ext` Monte Carlo functions, falling back to a default of half the voxel size.
 
 ### Fixed
 
