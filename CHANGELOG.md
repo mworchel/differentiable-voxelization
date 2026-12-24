@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [v0.1.2] (2026-12-24)
+
 ### Added
 
 - `dvx.torch.voxelize` accepts `seed` and `seed_grad` parameters passed to the Monte Carlo integrator, making results reproducible (the low-level C++ functions now also accept a seed).
@@ -35,6 +37,7 @@ Initial release.
 - Differentiable voxelization of closed 2D polygons and 3D triangle meshes on the CPU (closed-form and Monte Carlo integration).
 - PyTorch interface (`dvx.torch.voxelize`) with vertex gradients.
 
-[Unreleased]: https://github.com/mworchel/differentiable-voxelization/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/mworchel/differentiable-voxelization/compare/v0.1.2...HEAD
+[v0.1.2]: https://github.com/mworchel/differentiable-voxelization/compare/v0.1.1...v0.1.2
 [v0.1.1]: https://github.com/mworchel/differentiable-voxelization/compare/v0.1.0...v0.1.1
 [v0.1.0]: https://github.com/mworchel/differentiable-voxelization/releases/tag/v0.1.0
